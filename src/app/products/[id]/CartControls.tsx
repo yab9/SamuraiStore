@@ -30,7 +30,7 @@ export default function CartControls({ cartItem, stock, loggedIn }: CartControls
     if (!inCart) {
       addItem({ ...cartItem }, quantity);
     }
-    router.push("/oreder-confirm");
+    router.push("/order-confirm");
   };
 
   return (
