@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { postgresClient } from "@/lib/db";
 import { getAuthUser, type AuthUser } from "@/lib/auth";
 
@@ -33,6 +33,8 @@ interface OrderJoinRecord {
 
 // 注文データを取得
 export async function GET() {
+  await connection();
+
   try {
     const user: AuthUser | null = await getAuthUser();
     if (!user) {
