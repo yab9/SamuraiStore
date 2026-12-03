@@ -22,6 +22,8 @@ export const metadata: Metadata = {
   description: "最新のトレンドとテクノロジーを取り入れたアイテムをお届けします。",
 };
 
+export const instant = false;
+
 export default function RootLayout({
   children,
 }: Readonly<{
