@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
 import { writeFile, rm } from "fs/promises";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 import { type ProductData } from "@/types/product";
 
 type Product = ProductData;
@@ -15,10 +15,9 @@ export async function GET(
   const productId = parseInt(id, 10);
 
   try {
-    const result = await executeQuery<Product>(
-      "SELECT * FROM products WHERE id = ?;",
-      [productId]
-    );
+    const result = await postgresClient<Product[]>`
+      SELECT * FROM products WHERE id = ${productId}
+    `;
 
     if (result.length === 0) {
       return NextResponse.json(
@@ -46,10 +45,9 @@ export async function PUT(
   const productId = parseInt(id, 10);
 
   try {
-    const existing = await executeQuery<Product>(
-      "SELECT * FROM products WHERE id = ?;",
-      [productId]
-    );
+    const existing = await postgresClient<Product[]>`
+      SELECT * FROM products WHERE id = ${productId}
+    `;
     if (existing.length === 0) {
       return NextResponse.json(
         { message: "商品が見つかりませんでした。" },
@@ -98,12 +96,12 @@ export async function PUT(
       }
     }
 
-    await executeQuery(`
+    await postgresClient`
       UPDATE products
-      SET name = ?, image_url = ?, description = ?, price = ?, stock = ?, is_featured = ?
-      WHERE id = ?;
-    `, [name, newFileName ?? null, description, price, stock, isFeatured ? 1 : 0, productId]
-    );
+      SET name = ${name}, image_url = ${newFileName ?? null}, description = ${description},
+          price = ${price}, stock = ${stock}, is_featured = ${isFeatured ? 1 : 0}
+      WHERE id = ${productId}
+    `;
 
     return NextResponse.json({ message: "商品を編集しました。" }, { status: 200 });
   } catch (error) {
@@ -121,10 +119,9 @@ export async function DELETE(
   const productId = parseInt(id, 10);
 
   try {
-    const existing = await executeQuery<Product>(
-      "SELECT * FROM products WHERE id = ?;",
-      [productId]
-    );
+    const existing = await postgresClient<Product[]>`
+      SELECT * FROM products WHERE id = ${productId}
+    `;
     if (existing.length === 0) {
       return NextResponse.json(
         { message: "商品が見つかりませんでした。" },
@@ -143,10 +140,9 @@ export async function DELETE(
       }
     }
 
-    await executeQuery(
-      'DELETE FROM products WHERE id = ?;',
-      [productId]
-    );
+    await postgresClient`
+      DELETE FROM products WHERE id = ${productId}
+    `;
 
     return NextResponse.json({ message: "商品を削除しました。" }, { status: 200 });
   } catch (error) {

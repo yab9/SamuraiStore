@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 import { generateToken } from "@/lib/jwt";
 import { isAdmin } from "@/lib/auth";
 
@@ -19,10 +19,11 @@ export async function POST(request: NextRequest) {
     }
 
     // 入力されたメールアドレスに一致するユーザーを検索
-    const users = await executeQuery<{ id: number; name: string; email: string; password: string; is_admin: boolean }>(
-      "SELECT * FROM users WHERE email = ? AND enabled = TRUE",
-      [email]
-    );
+    const users = await postgresClient<{ id: number; name: string; email: string; password: string; is_admin: boolean }[]>`
+      SELECT id, name, email, password, is_admin <> 0 AS is_admin
+      FROM users
+      WHERE email = ${email} AND enabled = 1
+    `;
 
     const user = users[0];
     if (!user) { // 該当ユーザーが存在しない

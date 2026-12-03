@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 import { getAuthUser, type AuthUser } from "@/lib/auth";
 import bcrypt from "bcrypt";
 
@@ -25,10 +25,9 @@ export async function PUT(request: NextRequest) {
     }
 
     // 現在のパスワードを取得
-    const result = await executeQuery<{ password: string }>(
-      "SELECT password FROM users WHERE id = ?",
-      [user.userId]
-    );
+    const result = await postgresClient<{ password: string }[]>`
+      SELECT password FROM users WHERE id = ${user.userId}
+    `;
     const oldHashed = result[0]?.password;
     if (!oldHashed) {
       return NextResponse.json({ message: "ユーザー情報が見つかりません。" }, { status: 404 });
@@ -42,10 +41,9 @@ export async function PUT(request: NextRequest) {
 
     // 新しいパスワードをハッシュ化して更新
     const newHashed = await bcrypt.hash(newPassword, 10);
-    await executeQuery(
-      "UPDATE users SET password = ? WHERE id = ?",
-      [newHashed, user.userId]
-    );
+    await postgresClient`
+      UPDATE users SET password = ${newHashed} WHERE id = ${user.userId}
+    `;
 
     return NextResponse.json({ message: "パスワードを変更しました。" });
   } catch (err) {

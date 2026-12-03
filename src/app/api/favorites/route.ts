@@ -1,5 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 import { getAuthUser, type AuthUser } from "@/lib/auth";
 
 export type FavoriteData = {
@@ -18,17 +18,16 @@ export async function GET() {
     }
 
     // ユーザーIDに紐づくお気に入り情報を取得
-    const favoritesData = await executeQuery<FavoriteData>(`
+    const favoritesData = await postgresClient<FavoriteData[]>`
       SELECT
       id
-      ,product_id as productId
-      ,user_id as userId
-      ,created_at	as createdAt
+      ,product_id AS "productId"
+      ,user_id AS "userId"
+      ,created_at AS "createdAt"
       FROM favorites
-      WHERE user_id = ?
-      ORDER BY created_at DESC;`,
-      [user.userId]
-    );
+      WHERE user_id = ${user.userId}
+      ORDER BY created_at DESC
+    `;
 
     return NextResponse.json(favoritesData);
   } catch (err) {
@@ -48,11 +47,11 @@ export async function POST(request: NextRequest) {
       productId: number;
     } = await request.json();
 
-    const product = await executeQuery<{ id: number; name: string; price: number }>(`
+    const product = await postgresClient<{ id: number; name: string; price: number }[]>`
       SELECT id, name, price
       FROM products
-      WHERE id  = ?;
-    `, [productId]);
+      WHERE id = ${productId}
+    `;
 
 
     if (product.length === 0) {
@@ -60,10 +59,11 @@ export async function POST(request: NextRequest) {
     }
 
     // お気に入り情報をfavoritesテーブルに追加
-    await executeQuery(`
-       INSERT IGNORE INTO favorites (product_id, user_id)
-      VALUES (?, ?);
-    `, [productId, user.userId]);
+    await postgresClient`
+      INSERT INTO favorites (product_id, user_id)
+      VALUES (${productId}, ${user.userId})
+      ON CONFLICT (product_id, user_id) DO NOTHING
+    `;
 
     return NextResponse.json({ message: 'お気に入りを登録しました。' }, { status: 201 });
   } catch (err) {

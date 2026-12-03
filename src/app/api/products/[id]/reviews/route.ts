@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { executeQuery } from '@/lib/db';
+import { postgresClient } from '@/lib/db';
 import { type ReviewData } from '@/types/review';
 import { getAuthUser, type AuthUser } from '@/lib/auth';
 
@@ -29,7 +29,7 @@ export async function GET(
     // 2つのデータベース操作を並行処理で実施
     const [reviews, totalItemsResult] = await Promise.all([
       // レビュー一覧を取得（テーブル結合でユーザー名も取得）
-      executeQuery<Review[]>(`
+      postgresClient<Review[]>`
         SELECT
           r.id,
           r.product_id,
@@ -40,21 +40,19 @@ export async function GET(
           u.name AS user_name
         FROM reviews AS r
         JOIN users AS u ON r.user_id = u.id
-        WHERE r.product_id = ?
+        WHERE r.product_id = ${productId}
         ORDER BY r.created_at DESC
-        LIMIT ?
-        OFFSET ?
-        ;`, [productId, perPage, offset]
-      ),
+        LIMIT ${perPage}
+        OFFSET ${offset}
+      `,
       // 該当商品の全レビュー件数と平均レビュー評価を取得
-      executeQuery<{ count: number, review_avg: number }>(`
+      postgresClient<{ count: number, review_avg: number }[]>`
         SELECT
-          COUNT(*) AS count,
-          COALESCE(ROUND(AVG(score), 1), 0) AS review_avg
+          COUNT(*)::int AS count,
+          COALESCE(ROUND(AVG(score)::numeric, 1), 0)::float8 AS review_avg
         FROM reviews
-        WHERE product_id = ?
-        ;`, [productId]
-      )
+        WHERE product_id = ${productId}
+      `
     ]);
 
     const review_avg = Number(totalItemsResult[0].review_avg) || 0;
@@ -101,10 +99,10 @@ export async function POST(
     }
 
     // レビュー情報をreviewsテーブルに追加
-    await executeQuery(`
+    await postgresClient`
       INSERT INTO reviews (product_id, user_id, score, content)
-      VALUES (?, ?, ?, ?);
-    `, [productId, user.userId, score, content]);
+      VALUES (${productId}, ${user.userId}, ${score}, ${content})
+    `;
 
     return NextResponse.json({ message: 'レビューを登録しました。' }, { status: 201 });
   } catch (err) {

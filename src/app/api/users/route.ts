@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 import bcrypt from "bcrypt";
 import { getAuthUser, type AuthUser, AUTH_TOKEN } from "@/lib/auth";
 import { generateToken } from "@/lib/jwt";
@@ -17,10 +17,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "正しいメールアドレスの形式で入力してください。" }, { status: 400 });
     }
 
-    const existingUser = await executeQuery<{ count: number }>(
-      "SELECT COUNT(*) AS count FROM users WHERE email = ?",
-      [email]
-    );
+    const existingUser = await postgresClient<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM users WHERE email = ${email}
+    `;
     if (existingUser[0]?.count > 0) {
       return NextResponse.json({ message: "このメールアドレスは既に登録されています。" }, { status: 400 });
     }
@@ -30,11 +29,10 @@ export async function POST(request: NextRequest) {
 
     const hashed = await bcrypt.hash(password, 10);
 
-    await executeQuery(`
+    await postgresClient`
       INSERT INTO users (name, email, password, is_admin, enabled)
-      VALUES (?, ?, ?, false, true);
-      `, [name, email, hashed]
-    );
+      VALUES (${name}, ${email}, ${hashed}, 0, 1)
+    `;
 
     return NextResponse.json({ message: "会員登録が完了しました。" });
   } catch (error) {
@@ -66,19 +64,21 @@ export async function PUT(request: NextRequest) {
     }
 
     // メールアドレスの重複チェック（自分自身は除外）
-    const existingUser = await executeQuery<{ count: number }>(
-      "SELECT COUNT(*) AS count FROM users WHERE email = ? AND id != ?",
-      [email, user.userId]
-    );
+    const existingUser = await postgresClient<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count
+      FROM users
+      WHERE email = ${email} AND id <> ${user.userId}
+    `;
     if (existingUser[0]?.count > 0) {
       return NextResponse.json({ message: "このメールアドレスは既に使用されています。" }, { status: 400 });
     }
 
     // ユーザー情報を更新
-    await executeQuery(
-      "UPDATE users SET name = ?, email = ? WHERE id = ?;",
-      [name, email, user.userId]
-    );
+    await postgresClient`
+      UPDATE users
+      SET name = ${name}, email = ${email}
+      WHERE id = ${user.userId}
+    `;
 
     // 更新後のユーザー情報でJWTトークンを再発行
     const newToken = await generateToken({

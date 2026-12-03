@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 import { getAuthUser, type AuthUser } from "@/lib/auth";
 
 interface FavoriteData {
@@ -23,18 +23,17 @@ export async function GET(
 
     const productId = parseInt(id, 10);
 
-    const result = await executeQuery<FavoriteData>(`
+    const result = await postgresClient<FavoriteData[]>`
           SELECT
           id
-          ,product_id as productId
-          ,user_id as userId
-          ,created_at	as createdAt
+          ,product_id AS "productId"
+          ,user_id AS "userId"
+          ,created_at AS "createdAt"
           FROM favorites
-          WHERE user_id = ?
-          AND product_id = ?
-          ORDER BY created_at DESC;`,
-      [user.userId, productId]
-    );
+          WHERE user_id = ${user.userId}
+          AND product_id = ${productId}
+          ORDER BY created_at DESC
+    `;
 
 
     if (result.length === 0) {
@@ -66,10 +65,9 @@ export async function DELETE(
     const productId = parseInt(id, 10);
 
 
-    const existing = await executeQuery<FavoriteData>(
-      "SELECT * FROM favorites WHERE user_id = ? AND product_id = ?;",
-      [user.userId, productId]
-    );
+    const existing = await postgresClient<FavoriteData[]>`
+      SELECT * FROM favorites WHERE user_id = ${user.userId} AND product_id = ${productId}
+    `;
     if (existing.length === 0) {
       return NextResponse.json(
         { message: "商品が見つかりませんでした。" },
@@ -77,13 +75,12 @@ export async function DELETE(
       );
     }
 
-    await executeQuery(`
+    await postgresClient`
       DELETE 
       FROM favorites
-      WHERE user_id = ?
-      AND product_id = ?;`,
-      [user.userId, productId]
-    );
+      WHERE user_id = ${user.userId}
+      AND product_id = ${productId}
+    `;
 
     return NextResponse.json({ message: "お気に入りを解除しました。" }, { status: 200 });
   } catch (error) {

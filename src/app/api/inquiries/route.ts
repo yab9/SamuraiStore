@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 
 type Contact = {
   id: number;
@@ -11,9 +11,9 @@ type Contact = {
 
 export async function GET(request: NextRequest) {
   try {
-    const inquiries = await executeQuery<Contact>(
-      "SELECT *  FROM inquiries"
-    );
+    const inquiries = await postgresClient<Contact[]>`
+      SELECT * FROM inquiries
+    `;
 
     return NextResponse.json(inquiries);
   } catch (error) {
@@ -36,11 +36,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "正しいメールアドレスの形式で入力してください。" }, { status: 400 });
     }
 
-    await executeQuery(`
+    await postgresClient`
       INSERT INTO inquiries (name, email,message)
-      VALUES (?, ?, ?);
-      `, [name, email, message]
-    );
+      VALUES (${name}, ${email}, ${message})
+    `;
     return NextResponse.json({ message: "お問い合わせを送信しました。ご返信までしばらくお待ちください。" });
   } catch (error) {
     console.error("問い合わせ送信エラー", error);

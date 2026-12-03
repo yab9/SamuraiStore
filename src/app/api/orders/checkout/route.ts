@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { checkStock, createOrder } from "@/app/api/orders/orderService";
 import { getAuthUser, type AuthUser } from "@/lib/auth";
 import { CartItem } from "@/hooks/useCart";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 // 配送費用
 const SHIPPING_COST = 500; // 500円固定とする
 
@@ -32,11 +32,11 @@ export async function POST(request: NextRequest) {
     if (productIds.length === 0) {
       return NextResponse.json({ message: "商品が選択されていません。" }, { status: 400 });
     }
-    const placeholders = productIds.map(() => "?").join(",");
-    const products = await executeQuery<{ id: number; name: string; price: number }>(`SELECT id, name, price
+    const products = await postgresClient<{ id: number; name: string; price: number }[]>`
+      SELECT id, name, price
       FROM products
-      WHERE id IN (${placeholders});
-    `, productIds); // リストに含まれる商品データをまとめて取得
+      WHERE id = ANY(${productIds}::int[])
+    `; // リストに含まれる商品データをまとめて取得
 
     if (products.length === 0) {
       return NextResponse.json({ message: "商品が見つかりませんでした。" }, { status: 404 });

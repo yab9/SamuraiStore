@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { executeQuery } from "@/lib/db";
+import { postgresClient } from "@/lib/db";
 import { getAuthUser, type AuthUser } from "@/lib/auth";
 
 // 最終的なレスポンス（商品明細を配列化した注文データ）の型定義
@@ -40,22 +40,21 @@ export async function GET() {
     }
 
     // ユーザーIDに紐づく注文と注文明細を取得
-    const ordersData = await executeQuery<OrderJoinRecord>(`
+    const ordersData = await postgresClient<OrderJoinRecord[]>`
       SELECT
         o.id AS id,
-        o.total_price AS totalPrice,
+        o.total_price AS "totalPrice",
         o.status AS status,
-        o.payment_status AS paymentStatus,
-        o.created_at AS createdAt,
-        oi.product_name AS productName,
+        o.payment_status AS "paymentStatus",
+        o.created_at AS "createdAt",
+        oi.product_name AS "productName",
         oi.quantity AS quantity,
-        oi.unit_price AS unitPrice
+        oi.unit_price AS "unitPrice"
       FROM orders AS o
       JOIN order_items AS oi ON o.id = oi.order_id
-      WHERE o.user_id = ?
-      ORDER BY o.created_at DESC, oi.id ASC;`,
-      [user.userId]
-    );
+      WHERE o.user_id = ${user.userId}
+      ORDER BY o.created_at DESC, oi.id ASC
+    `;
 
     // Mapオブジェクト（キー＆値のペア）を使い、注文ごとに商品データをまとめる
     const ordersMap = new Map<number, OrderData>();
