@@ -33,7 +33,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <CartProvider>
-          <Suspense fallback={<Header user={null} />}>
+          <Suspense fallback={<header className="min-h-[112px] bg-white shadow-md" aria-hidden="true" />}>
             <AuthenticatedHeader />
           </Suspense>
           {children}
