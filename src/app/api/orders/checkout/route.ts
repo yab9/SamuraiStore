@@ -87,8 +87,9 @@ export async function POST(request: NextRequest) {
       line_items: line_items,
       mode: "payment",
       customer_email: user.email || undefined,
-      success_url: `${request.nextUrl.origin}/account?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${request.nextUrl.origin}/order-confirm`,
+      success_url: `${process.env.BASE_URL}/account?session_id={CHECKOUT_SESSION_ID}`,
+      // 決済キャンセル時のリダイレクト先
+      cancel_url: `${process.env.BASE_URL}/order-confirm`,
       metadata: {
         orderId: orderId.toString(),
         userId: user.userId.toString()
