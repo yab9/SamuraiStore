@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { connection } from 'next/server';
+import { Suspense } from 'react';
 
 // 共通フッター
 export default function Footer() {
-  const currentYear = new Date().getFullYear(); // 現在の年を取得
-
   return (
     <footer className="bg-gray-800 py-4 text-white">
       <div className="container mx-auto px-4 max-w-6xl grid grid-cols-1 md:grid-cols-[2.5fr_1.5fr_1fr] gap-8 border-b border-gray-700 pb-8 mb-8">
@@ -32,8 +32,13 @@ export default function Footer() {
         </div>
       </div>
       <div className="container mx-auto px-4 pb-8 text-center text-sm">
-        <p>&copy; {currentYear} SAMURAI Store. All Rights Reserved.</p>
+        <p>&copy; <Suspense fallback={null}><CurrentYear /></Suspense> SAMURAI Store. All Rights Reserved.</p>
       </div>
     </footer>
   );
+}
+
+async function CurrentYear() {
+  await connection();
+  return new Date().getFullYear();
 }

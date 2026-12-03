@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
 import Header from "@/components/Header"; // Headerコンポーネント
 import Footer from "@/components/Footer"; // Footerコンポーネント
@@ -21,25 +22,29 @@ export const metadata: Metadata = {
   description: "最新のトレンドとテクノロジーを取り入れたアイテムをお届けします。",
 };
 
-export const instant = false;
-
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await getAuthUser();
   return (
     <html lang="en">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <CartProvider>
-          <Header user={user} />
+          <Suspense fallback={<Header user={null} />}>
+            <AuthenticatedHeader />
+          </Suspense>
           {children}
           <Footer />
         </CartProvider>
       </body>
     </html>
   );
+}
+
+async function AuthenticatedHeader() {
+  const user = await getAuthUser();
+  return <Header user={user} />;
 }

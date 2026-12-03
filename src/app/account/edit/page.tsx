@@ -1,9 +1,18 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { getAuthUser } from "@/lib/auth";
 import UserEditForm from "./UserEditForm";
 
 // 会員編集ページ
-export default async function UserEditPage() {
+export default function UserEditPage() {
+  return (
+    <Suspense fallback={<p className="text-center mt-10">読み込み中...</p>}>
+      <UserEditContent />
+    </Suspense>
+  );
+}
+
+async function UserEditContent() {
   // 会員情報を取得
   const user = await getAuthUser();
   if (!user) {
